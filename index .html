@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>果汁攤配方挑戰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one question card at a time, perfect-recipe bar pinned on top, hints stack underneath the card, records at the bottom. */
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --ink:#1E2330; --muted:#5A6275; --line:#D7DBE5;
+  --juice:#6B3FA0; --juice-soft:#E9DFF5; --water:#2F8DB8; --water-soft:#DCEFF7;
+  --ok:#1F7A53; --ok-soft:#DDF3E8; --warn:#9A5208; --warn-soft:#FBEBD3; --bad:#A8352B; --bad-soft:#FBE3E0;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#14161D; --surface:#1D2029; --ink:#ECEEF4; --muted:#A2A9BA; --line:#353A49;
+    --juice:#B28CE3; --juice-soft:#2E2340; --water:#62B5DA; --water-soft:#1C3340;
+    --ok:#4CC38A; --ok-soft:#173326; --warn:#E3A04D; --warn-soft:#3A2B14; --bad:#EE7B70; --bad-soft:#3C1E1B;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14161D; --surface:#1D2029; --ink:#ECEEF4; --muted:#A2A9BA; --line:#353A49;
+  --juice:#B28CE3; --juice-soft:#2E2340; --water:#62B5DA; --water-soft:#1C3340;
+  --ok:#4CC38A; --ok-soft:#173326; --warn:#E3A04D; --warn-soft:#3A2B14; --bad:#EE7B70; --bad-soft:#3C1E1B;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:18px;line-height:1.65;-webkit-text-size-adjust:100%}
+.wrap{max-width:860px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:26px;line-height:1.3;margin:0;font-weight:900;text-wrap:balance}
+h2{font-size:20px;margin:0;font-weight:700;text-wrap:balance}
+.top{display:flex;flex-direction:column;gap:12px}
+.sub{color:var(--muted);font-size:16px;margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{font:inherit;text-align:left;border:2px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 12px;min-height:64px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.step b{font-size:16px}
+.step span{font-size:14px;color:var(--muted)}
+.step[aria-current="true"]{border-color:var(--juice);box-shadow:0 0 0 3px var(--juice-soft)}
+.step.done span{color:var(--ok);font-weight:700}
+.step:disabled{cursor:not-allowed;opacity:.65;background:transparent}
+.step:focus-visible,.btn:focus-visible,input:focus-visible,.opt:focus-within{outline:3px solid var(--water);outline-offset:2px}
+/* bars */
+.bars{display:flex;flex-direction:column;gap:10px}
+.bar-row{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:center}
+.bar-label{font-size:15px;font-weight:700;line-height:1.3}
+.bar-label small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.track{position:relative;display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg,#f4f5f8)}
+.fill{position:relative;display:flex;height:100%;flex:none}
+.seg{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;min-width:0}
+.seg.j{background:var(--juice);color:#fff}
+.seg.w{background:var(--water-soft);color:var(--ink)}
+:root[data-theme="dark"] .seg.j{color:#14161D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg.j{color:#14161D}}
+.scalenote{font-size:12px;color:var(--muted);text-align:right}
+.tick{position:absolute;top:-2px;bottom:-2px;width:0;border-left:3px dashed var(--ink);left:40%;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .lj{background:var(--juice)} .legend .lw{background:var(--water-soft);border:1px solid var(--line)}
+.legend .lt{width:0;height:14px;border-left:3px dashed var(--ink);border-radius:0;margin-right:6px}
+/* question */
+.qhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:6px}
+.pill{font-size:14px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--juice-soft);color:var(--juice)}
+.pill.adv{background:var(--warn-soft);color:var(--warn)}
+.qtext{margin:8px 0 14px}
+.ans{display:flex;flex-direction:column;gap:12px}
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.field label{font-weight:700}
+input[type=text]{font:inherit;font-size:22px;width:170px;max-width:100%;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.unit{font-weight:700}
+.opts{display:flex;flex-wrap:wrap;gap:10px}
+.opt{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:12px;padding:10px 16px;min-height:52px;cursor:pointer;font-weight:700}
+.opt:has(input:checked){border-color:var(--juice);background:var(--juice-soft)}
+.opt input{width:22px;height:22px;accent-color:var(--juice)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.btn{font:inherit;font-weight:700;font-size:18px;border-radius:12px;padding:12px 22px;min-height:52px;cursor:pointer;border:2px solid var(--juice);background:var(--juice);color:#fff}
+:root[data-theme="dark"] .btn{color:#14161D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn{color:#14161D}}
+.btn.ghost{background:transparent;color:var(--juice)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.fb{margin-top:14px;border-radius:12px;padding:12px 14px;border-left:6px solid;display:flex;flex-direction:column;gap:4px}
+.fb strong{font-size:16px}
+.fb.bad{background:var(--bad-soft);border-color:var(--bad)} .fb.bad strong{color:var(--bad)}
+.fb.ok{background:var(--ok-soft);border-color:var(--ok)} .fb.ok strong{color:var(--ok)}
+.fb.info{background:var(--warn-soft);border-color:var(--warn)} .fb.info strong{color:var(--warn)}
+.fb p{margin:0}
+.hints{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.hint{background:var(--water-soft);border-radius:12px;padding:10px 14px;border-left:6px solid var(--water)}
+.hint b{display:block;font-size:14px;color:var(--water)}
+.mini{border-collapse:collapse;margin:8px 0 2px;font-variant-numeric:tabular-nums;font-size:16px}
+.mini td,.mini th{border:1px solid var(--line);padding:4px 12px;text-align:center;background:var(--surface)}
+.mini th{background:transparent;font-weight:700}
+.unlock{border:2px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:12px 14px;font-weight:700}
+/* records */
+table.rec{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
+table.rec th,table.rec td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left}
+table.rec th{color:var(--muted);font-weight:500;font-size:14px}
+.note{font-size:14px;color:var(--muted);margin:0}
+.rowbtn{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+@media (max-width:560px){
+  body{font-size:17px}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bar-row{grid-template-columns:1fr;gap:4px}
+  h1{font-size:23px}
+}
+@media (prefers-reduced-motion:no-preference){.seg{transition:flex-basis .4s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>果汁攤配方挑戰</h1>
+    <p class="sub">先自己算，再把答案輸入。答錯會告訴你想法哪裡要調整，卡住時可以一層一層看提示。</p>
+  </header>
+
+  <section class="card" aria-label="完美配方">
+    <div class="bars" id="perfectBars"></div>
+    <div class="legend" aria-hidden="true"><span><i class="lj"></i>濃縮果汁</span><span><i class="lw"></i>水</span><span><i class="lt"></i>完美配方的濃度位置（濃縮果汁占 40%）</span></div>
+  </section>
+
+  <nav class="steps" id="steps" aria-label="題目"></nav>
+
+  <section class="card" id="qcard" aria-live="polite"></section>
+
+  <section class="card">
+    <h2>我的紀錄</h2>
+    <table class="rec" id="rec"></table>
+    <div class="rowbtn">
+      <button class="btn ghost" id="reset" type="button">清除紀錄重新開始</button>
+      <p class="note">紀錄只存在這臺平板的這個頁面，不會上傳，也不記錄姓名。</p>
+    </div>
+  </section>
+
+  <p class="note">提示與回饋是老師事先寫好的規則，不是由生成式 AI 即時產生。</p>
+</div>
+
+<script>
+"use strict";
+var STORE_KEY="juice-recipe-v2";
+var PJ=200, PW=300;               // 完美配方：濃縮果汁 200、水 300
+var Q=[
+ {id:"q1",no:"第一題",tag:"基本題",juice:2400,answer:3600,type:"num",
+  text:"園遊會當天，老師預計準備 2400 毫升的濃縮果汁，要加多少水，味道才會和完美配方一樣？",
+  hints:[
+   "先看完美配方：濃縮果汁 200 毫升，水 300 毫升。你的濃縮果汁有 2400 毫升，是原來的幾倍？",
+   "2400 ÷ 200 ＝ 12，濃縮果汁變成 12 倍。要一樣濃，水也要變成幾倍？",
+   "<table class='mini'><tr><th></th><th>濃縮果汁</th><th>水</th></tr><tr><th>完美配方</th><td>200</td><td>300</td></tr><tr><th>倍數</th><td colspan='2'>× 12</td></tr><tr><th>老師的配方</th><td>2400</td><td>300 × 12 ＝ ？</td></tr></table>"
+  ],
+  why:"濃縮果汁是原來的 12 倍（2400 ÷ 200），水也要乘 12：300 × 12 ＝ 3600。前項和後項同乘同一個數，比就不會變。"},
+ {id:"q2",no:"第二題",tag:"相似題",juice:1500,answer:2250,type:"num",
+  text:"中午時葡萄汁賣完了，老師請小美再調配一桶，這次老師準備了 1500 毫升的濃縮果汁，要加多少水，味道才會和完美配方一樣？",
+  hints:[
+   "先看完美配方：濃縮果汁 200 毫升，水 300 毫升。這次的濃縮果汁 1500 毫升，是原來的幾倍？",
+   "1500 ÷ 200 ＝ 7.5，濃縮果汁變成 7.5 倍。水也要變成幾倍？",
+   "<table class='mini'><tr><th></th><th>濃縮果汁</th><th>水</th></tr><tr><th>完美配方</th><td>200</td><td>300</td></tr><tr><th>倍數</th><td colspan='2'>× 7.5</td></tr><tr><th>小美的配方</th><td>1500</td><td>300 × 7.5 ＝ ？</td></tr></table>"
+  ],
+  why:"濃縮果汁是原來的 7.5 倍（1500 ÷ 200），水也要乘 7.5：300 × 7.5 ＝ 2250。倍數可以是小數，同乘的道理不變。"},
+ {id:"q3",no:"進階題 1",tag:"解鎖",juice:400,water:500,type:"adv",fixMat:"water",fixMl:100,adv:true,
+  text:"昨天試做的 A 組（濃縮果汁 400 毫升，水 500 毫升），調配出來的比例不符合預期，但小美不想倒掉，她可以怎麼補救，味道才會和完美配方一樣？",
+  hints:[
+   "完美配方是濃縮果汁 200、水 300。A 組的濃縮果汁 400 是 200 的幾倍？水 500 是 300 的幾倍？比比看，哪個倍數比較大？",
+   "水的倍數比較小，表示水不夠，所以要補水。要一樣濃，水要變成 300 的 2 倍，是多少？",
+   "<table class='mini'><tr><th></th><th>濃縮果汁</th><th>水</th></tr><tr><th>需要</th><td>400</td><td>600</td></tr><tr><th>現在有</th><td>400</td><td>500</td></tr><tr><th>還差</th><td>？</td><td>？</td></tr></table>"
+  ],
+  why:"A 組太濃。濃縮果汁 400 要配水 600（200：300 同乘 2），現在水只有 500，所以要再加水 100 毫升。"},
+ {id:"q4",no:"進階題 2",tag:"解鎖",juice:450,water:900,type:"adv",fixMat:"juice",fixMl:150,adv:true,
+  text:"昨天試做的 C 組（濃縮果汁 450 毫升，水 900 毫升），調配出來的比例不符合預期，但小美不想倒掉，她可以怎麼補救，味道才會和完美配方一樣？",
+  hints:[
+   "完美配方是濃縮果汁 200、水 300。C 組的濃縮果汁 450 是 200 的幾倍？水 900 是 300 的幾倍？比比看，哪個倍數比較大？",
+   "水的倍數比較大，表示水太多，所以要補濃縮果汁。要一樣濃，濃縮果汁要變成 200 的 3 倍，是多少？",
+   "<table class='mini'><tr><th></th><th>濃縮果汁</th><th>水</th></tr><tr><th>需要</th><td>600</td><td>900</td></tr><tr><th>現在有</th><td>450</td><td>900</td></tr><tr><th>還差</th><td>？</td><td>？</td></tr></table>"
+  ],
+  why:"C 組太淡。水 900 要配濃縮果汁 600（200：300 同乘 3），現在濃縮果汁只有 450，所以要再加濃縮果汁 150 毫升。"}
+];
+
+var S={cur:0,rec:{},fb:{},reset:false};
+Q.forEach(function(q){S.rec[q.id]={done:false,tries:0,hints:0,val:"",mat:""};});
+function load(){try{var r=localStorage.getItem(STORE_KEY);if(r){var o=JSON.parse(r);if(o&&o.rec){Q.forEach(function(q){if(o.rec[q.id])S.rec[q.id]=Object.assign(S.rec[q.id],o.rec[q.id]);});S.cur=Math.min(+o.cur||0,3);}}}catch(e){}}
+function save(){try{localStorage.setItem(STORE_KEY,JSON.stringify({rec:S.rec,cur:S.cur}));}catch(e){}}
+function unlocked(){return S.rec.q1.done&&S.rec.q2.done;}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+
+function parseNum(s){
+  var t=String(s).replace(/[,，\s]/g,"").replace(/毫升|ml|mL|ML/g,"");
+  if(t===""||!/^\d+(\.\d+)?$/.test(t))return NaN;
+  return parseFloat(t);
+}
+function bar(label,sub,j,w,mx){
+  var showTick=!mx;
+  var tot=j+w, jp=(j/tot*100), m=mx||tot, wid=Math.min(100,tot/m*100);
+  return "<div class='bar-row'><div class='bar-label'>"+label+(sub?"<small>"+sub+"</small>":"")+"</div>"+
+   "<div class='track' role='img' aria-label='"+label+" 濃縮果汁 "+j+" 毫升，水 "+w+" 毫升（長度依毫升數等比例）'>"+
+   "<div class='fill' style='width:"+wid+"%'><div class='seg j' style='flex:"+jp+" 1 0'>"+j+"</div><div class='seg w' style='flex:"+(100-jp)+" 1 0'>"+w+"</div>"+(showTick?"<span class='tick'></span>":"")+"</div></div></div>";
+}
+function fmt(n){return (Math.round(n*100)/100).toString();}
+
+function check(q,val,mat){
+  if(q.type==="num"){
+    var v=parseNum(val);
+    if(isNaN(v))return {ok:false,kind:"info",t:"請輸入數字",m:"只要輸入毫升數，例如 3600。"};
+    if(v===q.answer)return {ok:true};
+    if(v===q.juice+(PW-PJ))return {ok:false,kind:"bad",t:"這是用加法算的",m:"完美配方的水比濃縮果汁多 100，你把這個差直接加上去了。濃縮果汁變多了很多倍時，差距也會跟著變大。想想看：濃縮果汁變成幾倍，水也要變成幾倍。"};
+    if(v===q.juice)return {ok:false,kind:"bad",t:"水和濃縮果汁一樣多了",m:"看看完美配方，水（300）比濃縮果汁（200）多。你的水量應該也比濃縮果汁多。"};
+    if(v===q.juice/PJ)return {ok:false,kind:"bad",t:"這是倍數，不是水量",m:"你算出濃縮果汁變成幾倍了，很好。題目問的是水要多少「毫升」，再用這個倍數去算水。"};
+    if(v===PW)return {ok:false,kind:"bad",t:"300 是原本配方的水量",m:"濃縮果汁已經變多了，水也要跟著增加。"};
+    if(Math.abs(v-q.juice*2/3)<0.01)return {ok:false,kind:"bad",t:"水和濃縮果汁的順序顛倒了",m:"完美配方是濃縮果汁 200、水 300，水比較多。你算出來的水比濃縮果汁少，檢查一下乘的倍數有沒有放反。"};
+    return {ok:false,kind:"bad",t:"還差一點",m:"檢查一次：濃縮果汁變成幾倍，水就要變成幾倍。需要幫忙可以按「給我提示」。"};
+  }
+  // advanced: material + ml
+  if(!mat)return {ok:false,kind:"info",t:"還沒選材料",m:"先選要補「濃縮果汁」還是「水」，再輸入毫升數。"};
+  var v2=parseNum(val);
+  if(isNaN(v2))return {ok:false,kind:"info",t:"請輸入數字",m:"只要輸入要加的毫升數，例如 100。"};
+  var j=q.juice,w=q.water,wrongMat=(mat!==q.fixMat);
+  if(wrongMat){
+    var nj=mat==="juice"?j+v2:j, nw=mat==="water"?w+v2:w;
+    var tooStrong=(j/w>PJ/PW);
+    var m=tooStrong
+      ? "這一組本來就太濃（濃縮果汁偏多），再加濃縮果汁會更濃。要讓味道變淡，應該補哪一種材料？"
+      : "這一組本來就太淡（水偏多），再加水會更淡。要讓味道變濃，應該補哪一種材料？";
+    return {ok:false,kind:"bad",t:"補錯材料了",m:m,barsData:["你調整後","濃縮果汁："+fmt(nj)+"　水："+fmt(nw),nj,nw]};
+  }
+  var nj2=mat==="juice"?j+v2:j, nw2=mat==="water"?w+v2:w;
+  if(v2===q.fixMl)return {ok:true};
+  var target=mat==="water"?j*PW/PJ:w*PJ/PW;          // 補完後該有的總量
+  var total=mat==="water"?nw2:nj2;
+  if(v2===target)return {ok:false,kind:"bad",t:"這是補完後的總量",m:"你算出補完後應該有多少毫升了。題目問的是要再「加」多少，要扣掉原本已經有的量。",barsData:["你調整後","濃縮果汁："+fmt(nj2)+"　水："+fmt(nw2),nj2,nw2]};
+  var dir;
+  if(mat==="water") dir= total<target?"補完還是偏濃，水再多一點才行。":"補完變得太淡了，水加太多。";
+  else dir= total<target?"補完還是偏淡，濃縮果汁再多一點才行。":"補完變得太濃了，濃縮果汁加太多。";
+  return {ok:false,kind:"bad",t:"材料選對了，毫升數還要調整",m:dir+" 想一想：完美配方 200：300，同乘幾倍才會對得上？",barsData:["你調整後","濃縮果汁："+fmt(nj2)+"　水："+fmt(nw2),nj2,nw2]};
+}
+
+function renderSteps(){
+  var h="";
+  Q.forEach(function(q,i){
+    var r=S.rec[q.id],lock=q.adv&&!unlocked();
+    var st=lock?"未解鎖":(r.done?"已完成":"進行中");
+    h+="<button type='button' class='step"+(r.done?" done":"")+"' data-i='"+i+"' "+(lock?"disabled ":"")+(S.cur===i?"aria-current='true'":"aria-current='false'")+"><b>"+q.no+"</b><span>"+(q.adv?"進階 · ":"")+st+"</span></button>";
+  });
+  $("steps").innerHTML=h;
+  Array.prototype.forEach.call($("steps").querySelectorAll(".step"),function(b){b.addEventListener("click",function(){S.cur=+b.dataset.i;save();renderAll();});});
+}
+function renderCard(){
+  var q=Q[S.cur],r=S.rec[q.id],fb=S.fb[q.id];
+  var h="<div class='qhead'><h2>"+q.no+"</h2><span class='pill"+(q.adv?" adv":"")+"'>"+(q.adv?"進階題 · 選做":q.tag)+"</span></div>";
+  h+="<p class='qtext'>"+esc(q.text)+"</p>";
+  if(q.adv){h+="<div class='unlock' style='margin-bottom:12px'>算式寫在學習單的<b>背面</b>喔！</div>";}
+  if(q.adv){
+    var bd=[["完美配方","",PJ,PW],[q.id==="q3"?"Ａ組":"Ｃ組","濃縮果汁："+q.juice+"　水："+q.water,q.juice,q.water]];
+    if(fb&&fb.barsData)bd.push(fb.barsData);
+    var mx=0;bd.forEach(function(b){mx=Math.max(mx,b[2]+b[3]);});
+    h+="<div class='bars' style='margin-bottom:14px'>"+bd.map(function(b){return bar(b[0],b[1],b[2],b[3],mx);}).join("")+"<div class='scalenote'>長度依毫升數等比例畫</div></div>";
+  }
+  h+="<div class='ans'>";
+  if(q.adv){
+    h+="<div class='opts' role='radiogroup' aria-label='調整的材料'><span class='unit' style='align-self:center'>調整的材料：</span>"+
+      "<label class='opt'><input type='radio' name='mat' value='juice'"+(r.mat==="juice"?" checked":"")+(r.done?" disabled":"")+"> 濃縮果汁</label>"+
+      "<label class='opt'><input type='radio' name='mat' value='water'"+(r.mat==="water"?" checked":"")+(r.done?" disabled":"")+"> 水</label></div>";
+    h+="<div class='field'><label for='val'>要加</label><input id='val' type='text' inputmode='decimal' autocomplete='off' value='"+esc(r.val)+"'"+(r.done?" disabled":"")+"><span class='unit'>毫升</span></div>";
+  }else{
+    h+="<div class='field'><label for='val'>要加水</label><input id='val' type='text' inputmode='decimal' autocomplete='off' value='"+esc(r.val)+"'"+(r.done?" disabled":"")+"><span class='unit'>毫升</span></div>";
+  }
+  h+="<div class='actions'><button type='button' class='btn' id='go'"+(r.done?" disabled":"")+">檢查答案</button>"+
+     "<button type='button' class='btn ghost' id='hint'"+(r.done||r.hints>=3?" disabled":"")+">"+(r.hints>=3?"提示已全部打開":"給我提示（"+r.hints+"/3）")+"</button></div></div>";
+  if(fb&&!r.done){h+="<div class='fb "+fb.kind+"'><strong>"+esc(fb.t)+"</strong><p>"+esc(fb.m)+"</p></div>";}
+  if(r.done){
+    h+="<div class='fb ok'><strong>答對了</strong><p>"+esc(q.why)+"</p></div>";
+    if(q.id==="q2"||(q.id==="q1"&&S.rec.q2.done)){h+="<div class='unlock' style='margin-top:12px'>兩題基本題都完成，進階題已解鎖。進階題選做，算式請寫在學習單的背面；做不完可以帶回家。</div>";}
+    var nx=S.cur+1;
+    if(nx<4&&!(Q[nx].adv&&!unlocked()))h+="<div class='actions'><button type='button' class='btn' id='next'>下一題</button></div>";
+    else if(S.cur===3||(S.cur===2&&S.rec.q4.done))h+="<div class='unlock' style='margin-top:12px'>今天的題目都完成了。看看下面的紀錄，想一想每一題你是怎麼想的。</div>";
+  }
+  if(!r.done&&r.tries>=2&&r.hints===0)h+="<div class='fb info'><strong>卡住了嗎？</strong><p>按「給我提示」，提示會一層一層打開，先看第一層就好。</p></div>";
+  if(r.hints>0&&!r.done){
+    h+="<div class='hints'>";
+    for(var k=0;k<r.hints;k++)h+="<div class='hint'><b>提示 "+(k+1)+"</b>"+q.hints[k]+"</div>";
+    h+="</div>";
+  }
+  $("qcard").innerHTML=h;
+  var go=$("go"),hint=$("hint"),inp=$("val"),nx2=$("next");
+  if(go)go.addEventListener("click",submit);
+  if(hint)hint.addEventListener("click",function(){if(r.hints<3){r.hints++;save();renderAll();}});
+  if(nx2)nx2.addEventListener("click",function(){S.cur++;save();renderAll();});
+  if(inp){inp.addEventListener("keydown",function(e){if(e.key==="Enter")submit();});inp.addEventListener("input",function(){r.val=inp.value;});}
+  Array.prototype.forEach.call($("qcard").querySelectorAll("input[name=mat]"),function(x){x.addEventListener("change",function(){r.mat=x.value;});});
+}
+function submit(){
+  var q=Q[S.cur],r=S.rec[q.id];
+  r.val=$("val").value;
+  var sel=$("qcard").querySelector("input[name=mat]:checked"); if(sel)r.mat=sel.value;
+  var res=check(q,r.val,r.mat);
+  if(res.ok){r.done=true;S.fb[q.id]=null;}
+  else{ if(res.kind!=="info")r.tries++; S.fb[q.id]=res; }
+  save();renderAll();
+  if(!res.ok){var f=document.querySelector("#qcard .fb");if(f&&f.scrollIntoView)f.scrollIntoView({block:"nearest"});}
+}
+function renderRec(){
+  var h="<tr><th>題目</th><th>狀態</th><th>答錯次數</th><th>提示用到第幾層</th></tr>";
+  Q.forEach(function(q){var r=S.rec[q.id],lock=q.adv&&!unlocked();
+    h+="<tr><td>"+q.no+"</td><td>"+(r.done?"已完成":(lock?"未解鎖":"進行中"))+"</td><td>"+r.tries+"</td><td>"+(r.hints?r.hints+" / 3":"沒用提示")+"</td></tr>";});
+  $("rec").innerHTML=h;
+}
+function renderAll(){renderSteps();renderCard();renderRec();}
+$("perfectBars").innerHTML=bar("完美配方","老師的配方",PJ,PW);
+$("reset").addEventListener("click",function(){
+  var b=$("reset");
+  if(!S.reset){S.reset=true;b.textContent="再按一次確認清除";setTimeout(function(){S.reset=false;b.textContent="清除紀錄重新開始";},4000);return;}
+  Q.forEach(function(q){S.rec[q.id]={done:false,tries:0,hints:0,val:"",mat:""};});
+  S.fb={};S.cur=0;S.reset=false;b.textContent="清除紀錄重新開始";save();renderAll();
+});
+load();
+if(S.cur>1&&!unlocked())S.cur=0;
+renderAll();
+</script>
+</body>
+</html>
